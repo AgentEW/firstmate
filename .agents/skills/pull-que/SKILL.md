@@ -26,7 +26,7 @@ Then re-run `/pull-que`.
 ### 1. Read API config
 
 ```bash
-API_URL=$(grep -o "const API *= *'[^']*'" projects/whiteboard/index.html | sed "s/.*'//;s/'.*//")
+API_URL=$(grep -o "const API *= *'[^']*'" projects/whiteboard/index.html | sed "s/^[^']*'//;s/'.*//")
 API_KEY=$(cat config/whiteboard-api-key 2>/dev/null | tr -d '[:space:]')
 ```
 
