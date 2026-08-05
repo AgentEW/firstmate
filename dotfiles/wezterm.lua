@@ -13,7 +13,7 @@ config.font = wezterm.font('JetBrains Mono')
 
 -- On launch: arm Telegram polling, ensure the poll window is running, then attach to main session
 local fm_home = '/mnt/c/Users/eric.woon/firstmate'
-local poll_loop = 'while true; do FM_HOME=' .. fm_home .. ' ' .. fm_home .. '/bin/fm-telegram-poll.sh 2>/dev/null; sleep 5; done'
+local poll_loop = 'while true; do FM_HOME=' .. fm_home .. ' ' .. fm_home .. '/bin/fm-procevent.sh start telegram-captain 2>/dev/null; sleep 5; done'
 config.default_prog = { 'wsl.exe', '--', 'bash', '-c',
   -- 1. Arm the Telegram procevent source (idempotent)
   'FM_HOME=' .. fm_home .. ' ' .. fm_home .. '/bin/fm-procevent-telegram.sh arm 2>/dev/null; ' ..
