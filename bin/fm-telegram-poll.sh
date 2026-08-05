@@ -43,8 +43,9 @@ STATE="${FM_STATE_OVERRIDE:-$FM_HOME/state}"
 . "$SCRIPT_DIR/fm-telegram-lib.sh"
 
 ftg_load_config
-# Hard no-op when Telegram mode is off.
-[ -n "$FTG_TOKEN" ] || exit 0
+# Hard no-op when Telegram mode is off; exit 1 if token is set but chat id is missing.
+[ -n "$FTG_TOKEN"   ] || exit 0
+[ -n "$FTG_CHAT_ID" ] || { printf 'fm-telegram-poll: FM_TELEGRAM_CHAT_ID is required\n' >&2; exit 1; }
 
 POLL_TIMEOUT=${FM_TELEGRAM_POLL_TIMEOUT:-55}
 OFFSET_FILE="$STATE/telegram-offset"
@@ -114,6 +115,11 @@ while true; do
 
   ok=$(jq -r '.ok // "false"' "$BODY_FILE" 2>/dev/null) || ok="false"
   if [ "$ok" != "true" ]; then
+    error_count=$((error_count + 1))
+    if [ "$error_count" -ge "$MAX_ERRORS" ]; then
+      printf 'fm-telegram-poll: too many API errors (ok=false)\n' >&2
+      exit 1
+    fi
     sleep "$BACKOFF_SECS"
     continue
   fi
