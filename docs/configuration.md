@@ -418,6 +418,46 @@ The session-start digest separately prints an "Public commitments awaiting deliv
 `FM_PF_RETRY_BACKOFF_SECS` (default 900) sets the next-attempt time recorded with a retryable delivery error.
 See [verification/public-followup.md](verification/public-followup.md) for the current maintainer evidence behind the restart end-to-end and the relay-disabled zero-overhead guarantee.
 
+## Telegram mode (.env)
+
+Telegram mode lets a firstmate instance receive direct messages from the captain through a Telegram bot and push concise escalation summaries back to that same chat.
+It is off unless the home's gitignored `.env` contains both a non-empty `FM_TELEGRAM_BOT_TOKEN` and `FM_TELEGRAM_CHAT_ID`.
+The token is the bot API token issued by BotFather.
+The chat id is the captain's numeric Telegram user or chat identifier; the bot must have already exchanged at least one message with that chat so Telegram routes messages to it.
+
+Inbound polling uses the `process-event-sources` mechanism (`bin/fm-procevent.sh` with the `telegram` adapter in `bin/fm-procevent-telegram.sh`).
+Arm the source once after credentials are in place:
+
+```sh
+bin/fm-procevent-telegram.sh arm
+bin/fm-procevent.sh start telegram-captain
+```
+
+`bin/fm-telegram-poll.sh` is the long-polling child registered by `arm`.
+It calls `GET https://api.telegram.org/bot<TOKEN>/getUpdates?offset=<n>&timeout=55&allowed_updates=["message"]` in a loop, blocking each call for up to 55 seconds.
+When a message arrives from the authenticated captain chat id, the command outputs the full response JSON to stdout and exits 0; the runner captures it and wakes firstmate with `procevent telegram telegram-captain <sequence>`.
+Messages from any other chat id are silently ignored (offset advanced, loop continues) and never captured or reported.
+The offset is stored at `state/telegram-offset` and advanced atomically after each non-empty response so no update is ever re-processed.
+
+On a `procevent telegram telegram-captain <sequence>` wake, firstmate loads `telegram-relay`, which owns the full handling procedure: classify the result, send an immediate acknowledgement, extract and act on the message text as a normal captain instruction (same authority rules, no additional or reduced authority), advance the offset, and call `handled`.
+
+Outbound push: whenever firstmate sends a captain-facing escalation (a PR ready for review, finished investigation findings, a gate decision, a blocker, a destructive/irreversible/security-sensitive action, or a needed credential), it also sends a two-line-or-fewer plain-English summary to the captain's chat via `bin/fm-telegram-send.sh`.
+This is tied to the same events that already trigger a captain-facing message; no separate periodic scheduler is used.
+
+`FM_TELEGRAM_POLL_TIMEOUT` (default 55) sets the long-poll timeout in seconds.
+`FM_HOME/.env` is the authoritative source for credentials; direct invocations of `bin/fm-telegram-send.sh` also accept `FTG_ENV_FILE` to point at an alternate file, but bootstrap activation always checks `$FM_HOME/.env`.
+
+Restart gap: after a message is processed and `handled` is called, the watcher's next `reconcile` restarts the polling child.
+This restart can take up to `FM_CHECK_INTERVAL` seconds (default 300).
+Setting `FM_CHECK_INTERVAL=30` in `config/x-mode.env` (written automatically when X mode is also active) reduces this gap.
+A dedicated `config/telegram-mode.env` equivalent is a deferred follow-up.
+
+Deactivation: remove `FM_TELEGRAM_BOT_TOKEN` from `.env` and retire the source registration:
+
+```sh
+bin/fm-procevent-telegram.sh retire
+```
+
 ## Process-to-event sources (state/procevent)
 
 A long-polling external process is registered as a *source* through its adapter, whose header and `--help` own the commands and flags.
@@ -528,6 +568,10 @@ FM_CLAUDE_AUTOARM_EPOCH_FRESH=15   # seconds a recorded auto-arm outcome remains
 FM_CLAUDE_TURNEND_BLOCK_BUDGET=3   # consecutive --claude guard re-blocks before the verified one-time attended fail-open; safely below Claude Code's 8-block override
 FM_ARM_CONFIRM_TIMEOUT=10   # seconds fm-watch-arm waits to confirm a fresh watcher before reporting FAILED; default 30 on Git Bash/MSYS
 FM_ARM_ATTACH_POLL=0.5  # seconds between checks while fm-watch-arm is attached to an existing healthy watcher cycle
+FM_TELEGRAM_BOT_TOKEN=  # Telegram mode bot token; .env opt-in enables inbound polling and outbound push
+FM_TELEGRAM_CHAT_ID=    # Telegram mode captain chat id (numeric); required alongside FM_TELEGRAM_BOT_TOKEN
+FM_TELEGRAM_CHAT_HANDLE=  # optional @handle for reference only; FM_TELEGRAM_CHAT_ID is authoritative for sending and authentication
+FM_TELEGRAM_POLL_TIMEOUT=55  # long-poll timeout in seconds for getUpdates calls
 FM_OPENCODE_ARM_READY_TIMEOUT_MS=12000   # milliseconds the OpenCode primary watcher plugin waits for an arm attempt to report started, healthy, wake, or failure; default 35000 on Windows to stay above the MSYS confirm budget
 FM_PI_ARM_READY_TIMEOUT_MS=12000   # milliseconds the Pi watcher extension waits for a successor arm to report started or attached; default 35000 on Windows to stay above the MSYS confirm budget
 FM_WATCH_ARM_RETIRE_TIMEOUT_MS=1000   # milliseconds Pi/OpenCode wait for an unready successor arm to exit before abandoning retries
