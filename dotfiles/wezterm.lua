@@ -11,11 +11,13 @@ config.font_size = 11
 config.color_scheme = 'Catppuccin Mocha'
 config.font = wezterm.font('JetBrains Mono')
 
--- On launch: arm Telegram polling + watcher, ensure background windows are running, then attach
+-- On launch: arm Telegram polling + watcher, ensure fm-watch window, then attach
+-- fm-watch owns the full lifecycle: it runs the watcher which starts/supervises the
+-- Telegram poll child via fm-procevent. A separate tg-poll window would conflict
+-- (both would try to own the same procevent source, causing "already owned" errors).
 local fm_home      = '/mnt/c/Users/eric.woon/firstmate'
 local fm_state     = '/home/ericwoon/.firstmate/state'  -- native Linux FS: permissions work in WSL2
 local env_prefix   = 'FM_HOME=' .. fm_home .. ' FM_STATE_OVERRIDE=' .. fm_state .. ' '
-local poll_loop    = 'while true; do ' .. env_prefix .. fm_home .. '/bin/fm-procevent.sh start telegram-captain 2>/dev/null; sleep 5; done'
 local watch_loop   = 'while true; do ' .. env_prefix .. fm_home .. '/bin/fm-watch-arm.sh; sleep 5; done'
 
 local function ensure_window(name, cmd)
@@ -30,11 +32,9 @@ config.default_prog = { 'wsl.exe', '--', 'bash', '-c',
   'tmux set-environment -g FM_HOME ' .. fm_home .. '; ' ..
   -- 2. Arm the Telegram procevent source (idempotent)
   env_prefix .. fm_home .. '/bin/fm-procevent-telegram.sh arm 2>/dev/null; ' ..
-  -- 3. Ensure tg-poll window (Telegram inbox capture)
-  ensure_window('tg-poll',  poll_loop) ..
-  -- 4. Ensure fm-watch window (watcher loop — surfaces inbox wakes to Claude when active)
+  -- 3. Ensure fm-watch window (watcher loop — owns Telegram polling + fleet supervision)
   ensure_window('fm-watch', watch_loop) ..
-  -- 5. Attach (or re-attach) to main
+  -- 4. Attach (or re-attach) to main
   'exec tmux new-session -A -s main'
 }
 
