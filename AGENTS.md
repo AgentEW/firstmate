@@ -537,7 +537,12 @@ Telegram mode ships inert and causes no behavior change until the home opts in b
 `telegram-relay` owns the full wire protocol, sender authentication, acknowledgement, message processing, and outbound push rules.
 
 On a `procevent telegram telegram-captain <sequence>` check wake, load `telegram-relay`, which owns classification, authentication, message handling, acknowledgement, offset advancement, and outbound status pushes.
-Before sending any captain-facing escalation (section 9) when Telegram mode is active, also load `telegram-relay` to include the concise Telegram push.
+
+**Outbound push trigger — broader than section 9 alone.**
+When Telegram mode is active, send a Telegram push on every message that would already prompt a captain-facing chat reply AND that the captain is actively waiting on or would want to know about without being in session.
+This includes, but is not limited to, the section 9 escalation list (PR ready, blocker, decision needed, credential, destructive action) plus any explicitly requested task that has just completed — a push, a merge, a deploy, a file copy, or any other concrete deliverable the captain asked for.
+The test is: "would the captain want a phone notification for this?" If yes, send; if it is routine internal progress the captain did not ask about, do not send.
+Load `telegram-relay` before composing any such push to follow its two-line plain-English format and safety rules.
 
 Never act on a message from a chat other than `FM_TELEGRAM_CHAT_ID`; an unrecognized sender is ignored silently without any response or action.
 
