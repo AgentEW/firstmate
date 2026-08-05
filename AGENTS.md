@@ -512,7 +512,7 @@ These skills are not captain-invocable; load them only at their precise triggers
   Never run a registered source's blocking command yourself in a conversational turn.
 - `fmx-respond` - load on an `x-mention <request_id>` `check:` wake to handle the mention, on an `x-mode-error ...` `check:` wake to report the X-mode configuration blocker, on a `public-followup ...` `check:` wake or a startup-surfaced public commitment, and on any milestone or terminal wake for an X-mode-linked task before posting its completion follow-up; relevant only when X mode is on.
 - `firstmate-codexapp` - load before coordinating a visible Codex Desktop thread, evaluating a Codex App backend request, or reconciling Codex Desktop host-tool smoke evidence for Firstmate work.
-- `telegram-relay` - load on a `procevent telegram telegram-captain <sequence>` check wake to read the polling result, authenticate, process or discard messages, acknowledge, advance the offset, and call `handled`; and before sending any section 9 captain escalation when Telegram mode is active, to include the concise Telegram push; relevant only when Telegram mode is on.
+- `telegram-relay` - load before sending any section 9 captain escalation when Telegram mode is active, to include the concise Telegram push; relevant only when Telegram mode is on.
 - `firstmate-coding-guidelines` - load before changing firstmate's shared, tracked material, as defined by section 1's list, whether editing directly or briefing a crewmate for a firstmate-repo task.
 
 ## 14. X mode
@@ -531,20 +531,18 @@ Only the home holding the relay consent and thread binding ever posts it, so nev
 
 ## 15. Telegram mode
 
-Telegram mode ships inert and causes no behavior change until the home opts in by placing `FM_TELEGRAM_BOT_TOKEN` in its gitignored `.env`.
+Telegram mode pushes outbound status notifications to the captain's Telegram chat.
+It is a one-way notification channel; inbound messages from Telegram are not processed.
+It ships inert and causes no behavior change until the home opts in by placing `FM_TELEGRAM_BOT_TOKEN` in its gitignored `.env`.
 `FM_TELEGRAM_CHAT_ID` is required alongside it to identify the captain's chat.
-`docs/configuration.md` owns setup, polling mechanics, and the activation contract.
-`telegram-relay` owns the full wire protocol, sender authentication, acknowledgement, message processing, and outbound push rules.
-
-On a `procevent telegram telegram-captain <sequence>` check wake, load `telegram-relay`, which owns classification, authentication, message handling, acknowledgement, offset advancement, and outbound status pushes.
+`docs/configuration.md` owns setup and the activation contract.
+`telegram-relay` owns the outbound push rules and wire protocol.
 
 **Outbound push trigger — broader than section 9 alone.**
 When Telegram mode is active, send a Telegram push on every message that would already prompt a captain-facing chat reply AND that the captain is actively waiting on or would want to know about without being in session.
 This includes, but is not limited to, the section 9 escalation list (PR ready, blocker, decision needed, credential, destructive action) plus any explicitly requested task that has just completed — a push, a merge, a deploy, a file copy, or any other concrete deliverable the captain asked for.
 The test is: "would the captain want a phone notification for this?" If yes, send; if it is routine internal progress the captain did not ask about, do not send.
 Load `telegram-relay` before composing any such push to follow its two-line plain-English format and safety rules.
-
-Never act on a message from a chat other than `FM_TELEGRAM_CHAT_ID`; an unrecognized sender is ignored silently without any response or action.
 
 ## Captain instruction precedence
 
